@@ -125,3 +125,10 @@ importance = importance.sort_values(
 
 print(importance.head(10))
 
+
+feature_columns = X.columns.tolist()
+
+joblib.dump(
+    feature_columns,
+    "models/churn_features.pkl"
+)
