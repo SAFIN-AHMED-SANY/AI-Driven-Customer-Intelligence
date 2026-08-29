@@ -1,0 +1,15 @@
+venv/
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
+
+# Large raw datasets
+data/raw/
+
+# Temporary files
+*.tmp
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
