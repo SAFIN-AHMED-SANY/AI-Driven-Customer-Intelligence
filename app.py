@@ -9,7 +9,15 @@ from src.dashboard.executive_dashboard import (
     load_customer_data,
     get_dashboard_metrics
 )
+from src.upload.dataset_analyzer import (
+    analyze_dataset,
+    get_dataset_type
+)
 
+from src.upload.dataset_analyzer import (
+    analyze_dataset,
+    detect_dataset_type
+)
 
 # ============================================================
 # PAGE CONFIG
@@ -76,7 +84,8 @@ page = st.sidebar.radio(
         "💎 Customer Value",
         "📈 Sales Analytics",
         "🔮 Demand Forecast",
-        "🛒 Recommendations"
+        "🛒 Recommendations",
+        "📁 Upload Dataset",
     ]
 )
 
@@ -86,6 +95,448 @@ st.sidebar.caption(
     "AI-Driven Customer Intelligence "
     "& Predictive Retail Analytics Platform"
 )
+
+
+# ============================================================
+# UPLOAD & ANALYZE DATASET
+# ============================================================
+
+if page == "📁 Upload Dataset":
+
+    st.title("📂 Upload & Analyze Your Dataset")
+
+    st.write(
+        "Upload a CSV dataset and the platform will "
+        "automatically analyze its structure, quality, "
+        "columns and business characteristics."
+    )
+
+    st.divider()
+
+    uploaded_file = st.file_uploader(
+        "Upload CSV Dataset",
+        type=["csv"]
+    )
+
+    if uploaded_file is not None:
+
+        try:
+
+            # ------------------------------------------------
+            # LOAD DATASET
+            # ------------------------------------------------
+
+            df_uploaded = pd.read_csv(
+                uploaded_file
+            )
+
+            st.success(
+                "Dataset uploaded successfully!"
+            )
+
+            st.divider()
+
+            # ------------------------------------------------
+            # DATASET TYPE
+            # ------------------------------------------------
+
+            dataset_type = get_dataset_type(
+                df_uploaded
+            )
+
+            st.subheader(
+                "🤖 Detected Dataset Type"
+            )
+
+            st.info(dataset_type)
+
+            # ------------------------------------------------
+            # BASIC INFORMATION
+            # ------------------------------------------------
+
+            st.subheader(
+                "📊 Dataset Overview"
+            )
+
+            col1, col2, col3, col4 = st.columns(4)
+
+            with col1:
+
+                st.metric(
+                    "Rows",
+                    f"{df_uploaded.shape[0]:,}"
+                )
+
+            with col2:
+
+                st.metric(
+                    "Columns",
+                    df_uploaded.shape[1]
+                )
+
+            with col3:
+
+                st.metric(
+                    "Missing Values",
+                    f"{df_uploaded.isnull().sum().sum():,}"
+                )
+
+            with col4:
+
+                st.metric(
+                    "Duplicate Rows",
+                    f"{df_uploaded.duplicated().sum():,}"
+                )
+
+            st.divider()
+
+            # ------------------------------------------------
+            # ANALYZE
+            # ------------------------------------------------
+
+            analysis = analyze_dataset(
+                df_uploaded
+            )
+
+            # ------------------------------------------------
+            # DATA PREVIEW
+            # ------------------------------------------------
+
+            st.subheader(
+                "👀 Dataset Preview"
+            )
+
+            st.dataframe(
+                df_uploaded.head(100),
+                width="stretch",
+                hide_index=True
+            )
+
+            # ------------------------------------------------
+            # DATA TYPES
+            # ------------------------------------------------
+
+            st.subheader(
+                "🧩 Column Information"
+            )
+
+            st.dataframe(
+                analysis["data_types"],
+                width="stretch",
+                hide_index=True
+            )
+
+            # ------------------------------------------------
+            # MISSING VALUES
+            # ------------------------------------------------
+
+            st.subheader(
+                "⚠️ Missing Value Analysis"
+            )
+
+            missing_df = analysis["missing"]
+
+            missing_only = missing_df[
+                missing_df["Missing Values"] > 0
+            ]
+
+            if missing_only.empty:
+
+                st.success(
+                    "No missing values found."
+                )
+
+            else:
+
+                st.dataframe(
+                    missing_only,
+                    width="stretch",
+                    hide_index=True
+                )
+
+                chart_missing = (
+                    missing_only
+                    .sort_values(
+                        "Missing Values",
+                        ascending=False
+                    )
+                    .head(20)
+                )
+
+                fig_missing = px.bar(
+                    chart_missing,
+                    x="Column",
+                    y="Missing Values",
+                    title="Missing Values by Column"
+                )
+
+                st.plotly_chart(
+                    fig_missing,
+                    width="stretch"
+                )
+
+            # ------------------------------------------------
+            # STATISTICS
+            # ------------------------------------------------
+
+            if not analysis[
+                "statistics"
+            ].empty:
+
+                st.subheader(
+                    "📈 Numerical Statistics"
+                )
+
+                st.dataframe(
+                    analysis["statistics"].round(2),
+                    width="stretch",
+                    hide_index=True
+                )
+
+            # ------------------------------------------------
+            # NUMERIC DISTRIBUTION
+            # ------------------------------------------------
+
+            numeric_columns = (
+                analysis[
+                    "numeric_columns"
+                ]
+            )
+
+            if numeric_columns:
+
+                st.subheader(
+                    "📊 Numeric Data Visualization"
+                )
+
+                selected_numeric = st.selectbox(
+                    "Select a numeric column",
+                    numeric_columns
+                )
+
+                fig_hist = px.histogram(
+                    df_uploaded,
+                    x=selected_numeric,
+                    title=(
+                        f"Distribution of "
+                        f"{selected_numeric}"
+                    ),
+                    nbins=30
+                )
+
+                st.plotly_chart(
+                    fig_hist,
+                    width="stretch"
+                )
+
+            # ------------------------------------------------
+            # CATEGORICAL ANALYSIS
+            # ------------------------------------------------
+
+            categorical_columns = (
+                analysis[
+                    "categorical_columns"
+                ]
+            )
+
+            if categorical_columns:
+
+                st.subheader(
+                    "🏷️ Categorical Analysis"
+                )
+
+                selected_category = st.selectbox(
+                    "Select a categorical column",
+                    categorical_columns
+                )
+
+                category_counts = (
+                    df_uploaded[
+                        selected_category
+                    ]
+                    .astype(str)
+                    .value_counts()
+                    .head(20)
+                    .reset_index()
+                )
+
+                category_counts.columns = [
+                    selected_category,
+                    "Count"
+                ]
+
+                fig_category = px.bar(
+                    category_counts,
+                    x=selected_category,
+                    y="Count",
+                    title=(
+                        f"Top Values in "
+                        f"{selected_category}"
+                    )
+                )
+
+                st.plotly_chart(
+                    fig_category,
+                    width="stretch"
+                )
+
+            # ------------------------------------------------
+            # CORRELATION
+            # ------------------------------------------------
+
+            if len(numeric_columns) >= 2:
+
+                st.subheader(
+                    "🔗 Correlation Analysis"
+                )
+
+                correlation = (
+                    df_uploaded[
+                        numeric_columns
+                    ]
+                    .corr()
+                )
+
+                fig_corr = px.imshow(
+                    correlation,
+                    text_auto=True,
+                    title="Correlation Matrix"
+                )
+
+                st.plotly_chart(
+                    fig_corr,
+                    width="stretch"
+                )
+
+            # ------------------------------------------------
+            # BUSINESS FEATURE DETECTION
+            # ------------------------------------------------
+
+            st.subheader(
+                "🤖 Business Feature Detection"
+            )
+
+            detected = analysis[
+                "detected_features"
+            ]
+
+            feature_col1, feature_col2 = (
+                st.columns(2)
+            )
+
+            with feature_col1:
+
+                st.write(
+                    "**Customer Columns**"
+                )
+
+                st.write(
+                    detected["customer"]
+                    if detected["customer"]
+                    else "Not detected"
+                )
+
+                st.write(
+                    "**Sales / Revenue Columns**"
+                )
+
+                st.write(
+                    detected["sales"]
+                    if detected["sales"]
+                    else "Not detected"
+                )
+
+                st.write(
+                    "**Product Columns**"
+                )
+
+                st.write(
+                    detected["product"]
+                    if detected["product"]
+                    else "Not detected"
+                )
+
+            with feature_col2:
+
+                st.write(
+                    "**Churn Columns**"
+                )
+
+                st.write(
+                    detected["churn"]
+                    if detected["churn"]
+                    else "Not detected"
+                )
+
+                st.write(
+                    "**Date Columns**"
+                )
+
+                st.write(
+                    detected["date"]
+                    if detected["date"]
+                    else "Not detected"
+                )
+
+            st.divider()
+
+            # ------------------------------------------------
+            # AI MODULE AVAILABILITY
+            # ------------------------------------------------
+
+            st.subheader(
+                "🧠 Available AI Analysis"
+            )
+
+            if detected["churn"]:
+
+                st.success(
+                    "✓ Churn-related analysis detected"
+                )
+
+            if detected["customer"]:
+
+                st.success(
+                    "✓ Customer analysis detected"
+                )
+
+            if detected["sales"]:
+
+                st.success(
+                    "✓ Sales / Revenue analysis detected"
+                )
+
+            if detected["product"]:
+
+                st.success(
+                    "✓ Product analysis detected"
+                )
+
+            if detected["date"]:
+
+                st.success(
+                    "✓ Time-series / date analysis detected"
+                )
+
+            if not any([
+                detected["churn"],
+                detected["customer"],
+                detected["sales"],
+                detected["product"],
+                detected["date"]
+            ]):
+
+                st.info(
+                    "The dataset can still be analyzed "
+                    "using general exploratory analysis."
+                )
+
+        except Exception as e:
+
+            st.error(
+                f"Dataset Analysis Error: {e}"
+            )
+
 
 
 # ============================================================
@@ -190,7 +641,7 @@ if page == "📊 Executive Dashboard":
 
         st.plotly_chart(
             fig_churn,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -224,7 +675,7 @@ if page == "📊 Executive Dashboard":
 
         st.plotly_chart(
             fig_contract,
-            use_container_width=True
+            width="stretch"
         )
 
     except Exception as e:
@@ -388,7 +839,7 @@ elif page == "🏠 Overview":
 
             st.plotly_chart(
                 fig,
-                use_container_width=True
+                width="stretch"
             )
 
         except Exception:
@@ -431,7 +882,7 @@ elif page == "🏠 Overview":
 
             st.plotly_chart(
                 fig,
-                use_container_width=True
+                width="stretch"
             )
 
         except Exception:
@@ -589,7 +1040,7 @@ elif page == "👥 Customer Segmentation":
 
         st.plotly_chart(
             fig_segment,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -626,7 +1077,7 @@ elif page == "👥 Customer Segmentation":
 
         st.dataframe(
             profile.round(2),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -649,7 +1100,7 @@ elif page == "👥 Customer Segmentation":
 
         st.plotly_chart(
             fig_scatter,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -690,7 +1141,7 @@ elif page == "👥 Customer Segmentation":
 
             st.plotly_chart(
                 fig_churn_segment,
-                use_container_width=True
+                width="stretch"
             )
 
     except Exception as e:
@@ -755,7 +1206,7 @@ elif page == "⚠️ Churn Prediction":
 
     if st.button(
         "🔍 Predict Churn",
-        use_container_width=True
+        width="stretch"
     ):
 
         try:
@@ -879,7 +1330,7 @@ elif page == "⚠️ Churn Prediction":
                         "Direction"
                     ]
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 
@@ -911,7 +1362,7 @@ elif page == "⚠️ Churn Prediction":
 
             st.plotly_chart(
                 fig,
-                use_container_width=True
+                width="stretch"
             )
 
             # ------------------------------------------------
@@ -1084,7 +1535,7 @@ elif page == "💎 Customer Value":
 
         st.plotly_chart(
             fig_value,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -1104,7 +1555,7 @@ elif page == "💎 Customer Value":
 
         st.plotly_chart(
             fig_clv,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -1132,7 +1583,7 @@ elif page == "💎 Customer Value":
 
         st.dataframe(
             top_df[top_columns].round(2),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -1159,7 +1610,7 @@ elif page == "💎 Customer Value":
 
             st.plotly_chart(
                 fig_segment_value,
-                use_container_width=True
+                width="stretch"
             )
 
     except Exception as e:
@@ -1295,7 +1746,7 @@ elif page == "📈 Sales Analytics":
 
         st.plotly_chart(
             fig_sales,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -1315,7 +1766,7 @@ elif page == "📈 Sales Analytics":
 
         st.plotly_chart(
             fig_bar,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -1328,7 +1779,7 @@ elif page == "📈 Sales Analytics":
 
         st.dataframe(
             sales_df,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -1501,7 +1952,7 @@ elif page == "🔮 Demand Forecast":
 
         st.plotly_chart(
             fig_forecast,
-            use_container_width=True
+            width="stretch"
         )
 
         # ----------------------------------------------------
@@ -1514,7 +1965,7 @@ elif page == "🔮 Demand Forecast":
 
         st.dataframe(
             forecast_df.tail(12),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -1564,7 +2015,7 @@ elif page == "🛒 Recommendations":
     if st.button(
         "🤖 Generate Recommendations",
         type="primary",
-        use_container_width=True
+        width="stretch"
     ):
 
         if not customer_id.strip():
@@ -1617,7 +2068,7 @@ elif page == "🛒 Recommendations":
 
                     st.dataframe(
                         display_df,
-                        use_container_width=True,
+                        width="stretch",
                         hide_index=True
                     )
 
@@ -1651,7 +2102,7 @@ elif page == "🛒 Recommendations":
 
                         st.plotly_chart(
                             fig,
-                            use_container_width=True
+                            width="stretch"
                         )
 
             except Exception as e:
