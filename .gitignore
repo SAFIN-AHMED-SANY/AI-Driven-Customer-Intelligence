@@ -1,15 +1,21 @@
+# Python / environments
 venv/
+.venv/
+env/
 __pycache__/
 *.pyc
+.pytest_cache/
+# Secrets and private user data - NEVER commit
+.env
 .streamlit/secrets.toml
-
-# Large raw datasets
-data/raw/
-
-# Temporary files
-*.tmp
-*.log
-
-# OS files
+user_data/
+*.db
+*.sqlite3
+# Editor / OS
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
+# Backups
+app_backup*.py
+*.zip

@@ -1,0 +1,17 @@
+# Render.com blueprint: New > Blueprint > pick your GitHub repo.
+# A persistent disk needs a paid plan - without it accounts/saved datasets are lost on every deploy.
+services:
+  - type: web
+    name: retail-intelligence
+    runtime: docker
+    plan: starter
+    healthCheckPath: /_stcore/health
+    disk:
+      name: user-data
+      mountPath: /app/user_data
+      sizeGB: 1
+    envVars:
+      - { key: RI_PUBLIC, value: "1" }
+      - { key: RI_ADMIN_USER, sync: false }
+      - { key: RI_ALLOW_SIGNUP, value: "1" }
+      - { key: ANTHROPIC_API_KEY, sync: false }

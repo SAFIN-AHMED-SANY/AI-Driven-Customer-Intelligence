@@ -1,0 +1,2 @@
+pytest>=8
+sqlalchemy>=2   # optional: PostgreSQL/MySQL connections

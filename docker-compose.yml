@@ -1,0 +1,11 @@
+# Local / simple run:   docker compose up -d --build   ->  http://localhost:8501
+services:
+  app:
+    build: .
+    ports: ["8501:8501"]
+    env_file: [{ path: .env, required: false }]
+    volumes:
+      - ri_data:/app/user_data     # accounts + saved datasets survive restarts
+    restart: unless-stopped
+volumes:
+  ri_data:
